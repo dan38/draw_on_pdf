@@ -11,114 +11,97 @@ to do
 
 # draw_on_pdf
 
-A lightweight Python utility that draws text or shapes onto an existing PDF using parameters supplied from a CSV/ODS input file. Designed for simple form‑filling, annotation, stamping, or batch‑processing workflows.
+A lightweight Python utility that draws text or shapes onto an existing PDF using parameters supplied from a CSV/ODS input file. Designed for simple form-filling, annotation, stamping, or batch-processing workflows.
 
-🚀 Features
-- Draw text onto any existing PDF at specified coordinates
+---
 
-- Supports batch operations via CSV or ODS input
+## 🚀 Features
 
-- Converts .ods spreadsheets to .csv automatically
+- Coordinate-based drawing onto existing PDFs
+- Batch operations via CSV or ODS input
+- Automatic ODS → CSV conversion
+- Example shell wrapper (do_it.sh)
+- Minimal, extensible codebase
 
-- Simple shell wrapper (do_it.sh) for end‑to‑end execution
+---
 
-- Minimal dependencies and easy to extend
+## 📁 Repository structure
 
-# 📁 Repository Structure
-```
-Code
-draw_on_pdf/
-├── draw_on_pdf.py      # Core PDF‑drawing logic
-├── ods_to_csv.py       # Converts ODS → CSV for batch input
-└── do_it.sh            # Example shell script to run the workflow
-```
-# 📦 Installation
-## Requirements
+    draw_on_pdf/
+    ├── draw_on_pdf.py      # Core PDF drawing logic
+    ├── ods_to_csv.py       # Converts ODS → CSV for batch input
+    └── do_it.sh            # Example shell script to run the workflow
+
+---
+
+## 📦 Installation
+
+### Requirements
+
 - Python 3.8+
-
 - reportlab
-
-- PyPDF2 or similar PDF manipulation library (depending on your implementation)
-
-- pandas + odfpy (if using ODS input)
+- PyPDF2
+- pandas + odfpy (for ODS support)
 
 Install dependencies:
-```
-bash
-pip install -r requirements.txt
-```
-(If you don’t have a requirements file yet, I can generate one based on your imports.)
 
-# 📝 Usage
-1. Prepare your input file
-Your CSV/ODS should contain rows describing what to draw.
-A typical CSV might look like:
-```
-Code
-page,x,y,text,font,size
-0,100,200,"Hello World","Helvetica",12
-0,150,250,"Another line","Times-Roman",10
-```
+    pip install -r requirements.txt
 
-2. Run the script
-Using Python directly
-bash
-python draw_on_pdf.py input.pdf params.csv output.pdf
-Using the helper script
-bash
-./do_it.sh input.pdf params.ods output.pdf
-The shell script will:
+---
 
-Convert .ods → .csv
+## 📝 Usage
 
-Call draw_on_pdf.py
+### 1. Prepare your input file
 
-Produce the final annotated PDF
+Example CSV:
 
-🧩 How It Works
-The script loads your base PDF.
+    page,x,y,text,font,size
+    0,100,200,"Hello World","Helvetica",12
+    0,150,250,"Another line","Times-Roman",10
 
-For each row in the CSV/ODS file:
+### 2. Run the script directly
 
-It reads the page number, coordinates, text, and formatting.
+    python draw_on_pdf.py input.pdf params.csv output.pdf
 
-It draws the text onto a temporary canvas.
+### 3. Using the helper script
 
-The canvas is merged back into the original PDF.
+    ./do_it.sh input.pdf params.ods output.pdf
 
-The final PDF is written to disk.
+---
 
-This approach ensures:
+## 🧩 How it works
 
-Clean layering
+1. Load the base PDF.
+2. Parse CSV/ODS rows.
+3. Draw text onto a temporary canvas.
+4. Merge the canvas with the original PDF.
+5. Output the final annotated PDF.
 
-Precise positioning
+---
 
-No modification to the original PDF structure
+## 🔧 Extending the tool
 
-🛠️ Extending the Tool
-You can easily add support for:
+- Draw shapes (rectangles, lines)
+- Insert images (logos, stamps)
+- Custom fonts
+- Text wrapping
+- Conditional logic
+- Templates
 
-Drawing rectangles, lines, or images
+---
 
-Custom fonts
+## 🧪 Example
 
-Dynamic text wrapping
+    python draw_on_pdf.py form.pdf fields.csv filled_form.pdf
 
-Conditional logic (e.g., only draw if field is non‑empty)
+---
 
-If you want, I can help you implement any of these.
+## 🤝 Contributing
 
-🧪 Example
-bash
-python draw_on_pdf.py form.pdf fields.csv filled_form.pdf
-Output:
+Pull requests are welcome.
 
-filled_form.pdf with all text drawn at the specified coordinates.
+---
 
-🤝 Contributing
-Pull requests are welcome!
-If you have ideas for improvements — especially around input formats or PDF rendering — feel free to open an issue.
+## 📄 License
 
-📄 License
-MIT License (or whichever you prefer — I can generate one.)
+MIT License (or your preferred license)
