@@ -1,5 +1,7 @@
 import csv
 
+import ast
+
 from PyPDF2 import PdfReader, PdfWriter
 from reportlab.pdfgen import canvas
 from reportlab.lib.pagesizes import letter
@@ -10,7 +12,7 @@ from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfbase import pdfmetrics
 import io
 
-def draw_string(x, y, text):
+def xxdraw_string(x, y, text):
 
     # Create a PDF in memory with the text
     packet = io.BytesIO()
@@ -97,6 +99,59 @@ class Write_to_PDF:
         else:
             return default_val
 
+    def parse_params(self, s):
+        node = ast.parse(s, mode='eval').body
+        if not isinstance(node, ast.Call):
+            # raise ValueError("Not a function call")
+            import pdb; pdb.set_trace()
+
+        func_name = node.func.id
+
+        #func_args = [ast.literal_eval(a) for a in node.args]
+        func_args = []
+        for x in node.args:
+            if isinstance(x, ast.Name):
+                func_args.append(x.id)
+            else:
+                func_args.append(ast.literal_eval(x))
+        return func_name, func_args
+
+    def check_for_modifier(self, key, modifiers):
+        if key in modifiers:
+            item = [x for x in modifiers.split(",") if key in x]
+            if len(item) > 1:
+                print(f"Multiple modifier: {key} found, only first one applied")
+            if "(" in item[0] and ")" in item[0]:
+                mod_name, mod_params = self.parse_params(item[0])
+            else:
+                return []
+            if mod_name != key:
+                raise ValueError(f"modifier name did not match {key} != {mod_name}")
+            return mod_params
+        else:
+            return None
+
+    def test_check_for_modifier(self):
+        str1 = ""
+        str2 = "indent"
+        str3 = "indent,func(10)"
+        str4 = "func(asdf)"
+
+        assert self.check_for_modifier("indent", str1) == None, "Non-existant params not working"
+        assert self.check_for_modifier("indent", str2) == [], "Non-existant params not working"
+        assert self.check_for_modifier("indent", str3) == [], "Non-existant params not working"
+        assert self.check_for_modifier("indent", str4) == None, "Non-existant params not working"
+        assert self.check_for_modifier("func", str1) == None, "Non-existant params not working"
+        assert self.check_for_modifier("func", str2) == None, "Non-existant params not working"
+        assert self.check_for_modifier("func", str3) == [10], "Non-existant params not working"
+        assert self.check_for_modifier("func", str4) == ['asdf'], "Non-existant params not working"
+
+    def parse_color(self, str_color, default_color):
+        str_color = str_color.strip()
+        if str_color.startswith("#"):
+            return colors.HexColor(str_color)
+        return getattr(colors, str_color, default_color)
+
     def read_csv(self, input_csv):
         print("Reading data from {}".format(input_csv))
         line_number = 1
@@ -137,71 +192,24 @@ class Write_to_PDF:
         return field_dict 
 
 
-    def read_csv_old(self, input_csv):
-        print("Reading data from {}".format(input_csv))
-
-        line_number = 1
-        headings = {}
-        locations = {}
-        page = {}
-        font_sizes = {}
-        values = {}
-        modifiers = {}
-
-        with open(input_csv, "r") as in_csv:
-            reader = csv.reader(in_csv)
-
-            for fields in reader:
-                #fields = line.split(",")
-                line_number+=1
-                if "key" == fields[0]:
-                    for ii in range(0, len(fields)):
-                        if len(fields[ii].strip()) == 0:
-                            headings["column_" + str(ii)] = ii
-                        else:
-                            headings[fields[ii].strip()] = ii
-                    continue
-
-                # key,font,xpos,ypos,value
-
-                # locations, font_sizes, values
-                
-                import pdb; pdb.set_trace()
-
-                if len(fields[headings["xpos"]]) > 0 and len(fields[headings["ypos"]]) > 0:
-                    locations[fields[0]] = (fields[headings["xpos"]], fields[headings["ypos"]])
-
-                if len(fields[headings["Page"]]) > 0:
-                    page[fields[0]] = fields[headings["Page"]]
-
-                if len(fields[1]) > 0:
-                    font_sizes[fields[0]] = fields[headings["font"]]
-
-                if fields[headings["modifier"]].strip() == "plus":
-                    values[fields[0]] = "+" + fields[4]
-                else:
-                    values[fields[0]] = fields[4]
-
-                modifiers[fields[0]] = fields[headings["modifier"]].strip()
-        return locations, page, values, font_sizes
-
-
-
     def draw_string(self, canvas, x, y, text):
         pass
 
     def draw_items(self, can, field_db, draw_coordinates = False):
 
-        font_name = "DejaVu"
+        #font_name = "DejaVu"
+        font_name = "ComicSans"
         font_size = 20
 
-        pdfmetrics.registerFont(TTFont(font_name, 'DejaVuSans.ttf'))
+        #pdfmetrics.registerFont(TTFont(font_name, 'DejaVuSans.ttf'))
+        pdfmetrics.registerFont(
+                TTFont(font_name, "/mnt/c/Windows/Fonts/comic.ttf"))
         can.setFont(font_name, font_size)
 
         #can.setFillColor(colors.red)
         #can.setFillColor(colors.HexColor('#FFA500'))
-        can.setStrokeColor(colors.yellow)
-        can.setFillColor(colors.blue)
+        #can.setStrokeColor(colors.yellow)
+        #can.setFillColor(colors.blue)
 
         for k, field_info in field_db.items():
 
@@ -239,6 +247,27 @@ class Write_to_PDF:
                 can.setFont(font_name, font_size)
                 if draw_coordinates:
                     val = f"({field_info['xpos']}, {field_info['ypos']}): {val}"
+
+                background_info = self.check_for_modifier("background", modifiers)
+                if background_info is not None:
+                    '''
+                    from reportlab.pdfbase import pdfmetrics
+
+                    face = pdfmetrics.getFont(font).face
+                    ascent = face.ascent * size / 1000.0
+                    descent = face.descent * size / 1000.0
+                    height = ascent - descent
+                    '''
+
+                    width = stringWidth(val, font_name, font_size)
+                    if len(background_info) > 0:
+                        can.setFillColor(self.parse_color(background_info[0], colors.yellow))
+                    else:
+                        can.setFillColorRGB(1, 1, 0)
+                    can.rect(xa - 2, ya - 2, width, font_size, fill=1, stroke = 0)
+
+                can.setStrokeColor(colors.yellow)
+                can.setFillColor(colors.blue)
                 can.drawString(xa, ya, val)
             except Exception as e:
                 print(f"**** Error {e} with {k}:{field_info}")
@@ -283,6 +312,8 @@ if __name__ == "__main__":
 
 
     pdf = Write_to_PDF()
+    pdf.test_check_for_modifier()
+
     data = pdf.read_csv(input_file)
 
     pdf.draw_it(data, input_base_file, output_file, field_hints = False)
