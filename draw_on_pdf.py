@@ -1,6 +1,7 @@
 import csv
-
+from datetime import datetime
 import ast
+import sys
 
 from PyPDF2 import PdfReader, PdfWriter
 from reportlab.pdfgen import canvas
@@ -40,7 +41,7 @@ def xxdraw_string(x, y, text):
     can.line(x,         y + descent,
              x + width, y + descent)
 
-    can.setStrokeColor(colors.blue)
+    can.setStrokeColor(colors.navy)
     can.setFillColor(colors.yellow)
     can.rect(x, y, 4, 5, stroke=1, fill=1)
 
@@ -195,11 +196,24 @@ class Write_to_PDF:
     def draw_string(self, canvas, x, y, text):
         pass
 
-    def draw_items(self, can, field_db, draw_coordinates = False):
+    def draw_footer(self, can, tbd):
+        font_name = "ComicSans"
+        font_size = 6
+
+        pdfmetrics.registerFont( TTFont(font_name, "/mnt/c/Windows/Fonts/comic.ttf"))
+
+        can.setFont(font_name, font_size)
+        can.setStrokeColor(colors.yellow)
+        can.setFillColor(colors.navy)
+        x = 10
+        y = 10
+        can.drawString(x, y, f"Rendered {tbd}")
+
+    def draw_items(self, can, field_db, draw_coordinates = False, font_scale = 1.0, output_key = False):
 
         #font_name = "DejaVu"
         font_name = "ComicSans"
-        font_size = 20
+        font_size = 20 * font_scale
 
         #pdfmetrics.registerFont(TTFont(font_name, 'DejaVuSans.ttf'))
         pdfmetrics.registerFont(
@@ -216,17 +230,27 @@ class Write_to_PDF:
             # new label indent sub1
             modifiers = self.get_val_from_dict(field_info, "modifier", "")
 
-            font_size = float(self.get_val_from_dict(field_info, "font_size", 24))
+            font_size = float(self.get_val_from_dict(field_info, "font_size", 24)) * font_scale
 
             val = self.get_val_from_dict(field_info, "value", "")
 
+            if len(val.strip()) == 0:
+                print(f"Skipping {k}, val is blank")
+                continue
+
+            if output_key:
+                val = k
+
+            #import pdb; pdb.set_trace()
             #if val == "":
             #    print(f"{k} has no value")
-
+            what = ""
             try:
 
-                if "slot" in modifiers:
+                if "slot" in modifiers and len(val) > 0 and not output_key:
+                    what = f" converting {val} to int?"
                     val = str(val) + " " * 16 + "☐" * int(val)
+                    what = ""
 
                 if "indent" in modifiers:
                     val = " " * 4 + str(val) 
@@ -235,13 +259,17 @@ class Write_to_PDF:
                     font_size = font_size - 2
                     val = " " * 4 + str(val)
 
-
-                font_size = font_size * .5
+                # don't know why we half it here
+                font_size = font_size * .5 * font_scale
                 factor = 19.1
-
+                
+                what = f"Converting {field_info['xpos']} to float"
                 xa = float(field_info["xpos"]) * factor
                 fudge = 5
+                what = f"Converting {field_info['ypos']} to float"
                 ya = 792 - float(field_info["ypos"]) * factor - fudge
+                what = ""
+
                 if isinstance(val, str) and len(val.strip()) > 0:
                     print(f"{xa:5.2f},{ya:5.2f}:{k} {val}")
                 can.setFont(font_name, font_size)
@@ -267,14 +295,37 @@ class Write_to_PDF:
                     can.rect(xa - 2, ya - 2, width, font_size, fill=1, stroke = 0)
 
                 can.setStrokeColor(colors.yellow)
-                can.setFillColor(colors.blue)
-                can.drawString(xa, ya, val)
+                can.setFillColor(colors.navy)
+                # todo replace this with routine 
+                # can.drawString(xa, ya, val + "___")
+                self.draw_string_with_boxes(can, xa, ya, val, font_name, font_size)
             except Exception as e:
-                print(f"**** Error {e} with {k}:{field_info}")
+                print(f"**** Error {e} with {k}:{field_info}: {what}")
 
+        self.draw_footer(can, f"{datetime.now():%Y-%m-%d %H:%M}")
         can.save()
-       
-    def draw_it(self, data, input_pdf_file, output_pdf_file, field_hints = True):
+    
+    def draw_string_with_boxes(self, canv, x, y, text, font_name, font_size):
+        cursor_x = x
+        char_width = font_size * 0.6  # Approximation for character spacing
+        box_size = font_size * 0.8    # Size of the square box
+        parts = text.split('☐')
+        canv.setStrokeColor(colors.navy)
+        canv.setLineWidth(0.5)
+
+        if len(text.strip()) == 0:
+            return
+
+        for part in parts:
+            if len(part)>0:
+                canv.drawString(cursor_x, y, part)
+                cursor_x += canv.stringWidth(part, font_name, font_size)
+            else:
+                cursor_x += 2
+                canv.rect(cursor_x, y, box_size, box_size, stroke=1, fill=0)
+                cursor_x += box_size
+
+    def draw_it(self, data, input_pdf_file, output_pdf_file, field_hints = True, font_scale = 1.0, output_key = False):
 
         # Read the original PDF
         reader = PdfReader(input_pdf_file)
@@ -290,7 +341,7 @@ class Write_to_PDF:
             if len(page_data) > 0:
                 packet = io.BytesIO()
                 can = canvas.Canvas(packet, pagesize=letter)
-                self.draw_items(can, page_data, field_hints)
+                self.draw_items(can, page_data, field_hints, font_scale, output_key)
 
                 packet.seek(0)
                 overlay_pdf = PdfReader(packet)
@@ -305,11 +356,12 @@ class Write_to_PDF:
 
 
 if __name__ == "__main__":
-    input_file = "zv4.1.csv"
+
+    input_file = sys.argv[1] #"zv4.1.csv"
     input_base_file = "char_sheet.pdf"
 
-    output_file = "z_char_sheet.pdf"
-
+    # crude and rude
+    output_file = input_file[0:-4] + "_char_sheet.pdf"
 
     pdf = Write_to_PDF()
     pdf.test_check_for_modifier()
@@ -318,7 +370,7 @@ if __name__ == "__main__":
 
     pdf.draw_it(data, input_base_file, output_file, field_hints = False)
     
-    output_file = "z_char_sheet-debug.pdf"
-    pdf.draw_it(data, input_base_file, output_file, field_hints = True)
+    output_file = input_file[0:-4] + "_char_sheet-debug.pdf"
+    pdf.draw_it(data, input_base_file, output_file, field_hints = True, font_scale = 0.75, output_key = True)
 
     #add_text_to_page("char_sheet.pdf", "test_output.pdf", "Hello", 10, 20)
